@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Confiabilidade</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+
+        .node-active {
+            border-color: #3b82f6;
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.2);
+        }
+
+        .bg-grid {
+            background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+    </style>
+</head>
+
+<body class="p-4 md:p-8">
+    <div class="max-w-6xl mx-auto">
+        <!-- Header -->
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+            <div>
+                <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight">Automação de Classificação com
+                    Aprendizado Ativo</h1>
+                <p class="text-slate-500">Monitoramento de Gatilho de Autonomia (Score ≥ 0.95)</p>
+            </div>
+            <div class="bg-white shadow-sm border border-slate-200 px-4 py-2 rounded-xl flex items-center gap-3">
+                <div class="w-3 h-3 bg-blue-500 rounded-full animate-pulse"></div>
+                <span class="text-sm font-semibold text-slate-700">Janela Deslizante: Últimos 100 e-mails</span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+            <!-- Sidebar de Cenários -->
+            <div class="lg:col-span-4 space-y-4">
+                <h2 class="text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Selecione um Cenário</h2>
+
+                <div id="scenario-list" class="space-y-3">
+                    <!-- Gerado via JS -->
+                </div>
+
+                <!-- Card de Status Atual -->
+                <div id="status-card"
+                    class="mt-8 p-6 rounded-3xl bg-slate-900 text-white shadow-xl transition-all duration-500">
+                    <p class="text-[10px] font-black text-slate-400 uppercase mb-4">Métricas da Janela</p>
+                    <div class="grid grid-cols-2 gap-4 mb-6">
+                        <div>
+                            <p class="text-[10px] font-bold text-green-400 uppercase">Acertos</p>
+                            <p id="stat-acertos" class="text-3xl font-black">--</p>
+                        </div>
+                        <div>
+                            <p class="text-[10px] font-bold text-red-400 uppercase">Erros</p>
+                            <p id="stat-erros" class="text-3xl font-black">--</p>
+                        </div>
+                    </div>
+                    <div class="pt-4 border-t border-slate-800">
+                        <div class="flex justify-between items-end mb-2">
+                            <span class="text-xs font-bold text-slate-400">Score Líquido</span>
+                            <span id="stat-score" class="text-3xl font-black text-blue-400">--</span>
+                        </div>
+                        <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                            <div id="score-bar" class="h-full bg-blue-500 transition-all duration-700"
+                                style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Área Principal: Workflow e Gráfico -->
+            <div class="lg:col-span-8 space-y-8">
+
+                <!-- Diagrama Visual -->
+                <div
+                    class="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm bg-grid relative overflow-hidden">
+                    <div class="flex justify-between items-center mb-10">
+                        <h3 class="font-bold text-slate-800">Visualização do Workflow</h3>
+                        <span id="mode-badge"
+                            class="px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest bg-slate-100 text-slate-600">Modo:
+                            Inicializando</span>
+                    </div>
+
+                    <div class="flex flex-col items-center gap-4 relative z-10">
+                        <!-- Trigger -->
+                        <div
+                            class="bg-white border border-slate-300 px-4 py-2 rounded shadow-sm text-[10px] font-bold text-slate-500">
+                            TRIGGER: NOVO E-MAIL</div>
+                        <div class="w-0.5 h-6 bg-slate-300"></div>
+
+                        <!-- Core -->
+                        <div class="flex items-center gap-6">
+                            <div id="rag-node"
+                                class="text-center opacity-30 group hover:opacity-100 transition-opacity">
+                                <div class="bg-indigo-100 p-2 rounded-lg text-indigo-600 mb-1">🔍</div>
+                                <span class="text-[8px] font-bold">RAG</span>
+                            </div>
+
+                            <div id="ai-node"
+                                class="p-6 rounded-2xl border-4 bg-white transition-all duration-500 text-center min-w-[160px]">
+                                <div class="text-2xl mb-2">🤖</div>
+                                <p class="text-[10px] font-black uppercase text-slate-400">LLM Classifier</p>
+                                <p id="node-score-display" class="text-2xl font-black text-slate-800">0.00</p>
+                            </div>
+
+                            <div id="vector-node"
+                                class="text-center opacity-30 group hover:opacity-100 transition-opacity">
+                                <div class="bg-purple-100 p-2 rounded-lg text-purple-600 mb-1">💾</div>
+                                <span class="text-[8px] font-bold">VECTOR</span>
+                            </div>
+                        </div>
+
+                        <div class="w-0.5 h-6 bg-slate-300"></div>
+
+                        <!-- Decision Branch -->
+                        <div class="flex gap-12">
+                            <div id="manual-node"
+                                class="flex flex-col items-center p-4 rounded-xl border-2 border-transparent grayscale opacity-20 transition-all">
+                                <div class="text-xl mb-1">👨‍💻</div>
+                                <span class="text-[9px] font-bold uppercase text-center">Intervenção<br>Humana</span>
+                            </div>
+                            <div id="auto-node"
+                                class="flex flex-col items-center p-4 rounded-xl border-2 border-transparent grayscale opacity-20 transition-all">
+                                <div class="text-xl mb-1">🚀</div>
+                                <span class="text-[9px] font-bold uppercase text-center">Despacho<br>Automático</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gráfico -->
+                <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
+                    <h3 class="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <span>📈</span> Histórico de Performance (Janela)
+                    </h3>
+                    <div class="h-64">
+                        <canvas id="performanceChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const scenarios = [
+            { id: 1, title: "Fase de Setup (Frio)", desc: "Sem histórico de erros. Classificações genéricas.", acertos: 75, erros: 25, score: 0.50, status: "Humano", color: "bg-red-500" },
+            { id: 2, title: "Aprendizado Ativo", desc: "RAG injetando casos reais. Precisão subindo.", acertos: 90, erros: 10, score: 0.80, status: "Humano", color: "bg-orange-500" },
+            { id: 3, title: "Quase-Autonomia", desc: "97% de acerto. Fórmula retém para segurança.", acertos: 97, erros: 3, score: 0.94, status: "Humano", color: "bg-yellow-500" },
+            { id: 4, title: "Estabilidade (Gatilho)", desc: "Maturidade. Sistema opera em piloto automático.", acertos: 98, erros: 2, score: 0.96, status: "Autônomo", color: "bg-green-500" },
+            { id: 5, title: "Degradação (Drift)", desc: "Novos padrões detectados. Reversão de segurança.", acertos: 94, erros: 6, score: 0.88, status: "Reversão", color: "bg-red-600" }
+        ];
+
+        let currentId = 1;
+        let chart;
+
+        function initChart() {
+            const ctx = document.getElementById('performanceChart').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: Array.from({ length: 20 }, (_, i) => i),
+                    datasets: [{
+                        label: 'Score Líquido',
+                        data: generateInitialData(),
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 3,
+                        pointRadius: 0
+                    }, {
+                        label: 'Gatilho (0.95)',
+                        data: Array(20).fill(0.95),
+                        borderColor: '#f87171',
+                        borderDash: [5, 5],
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        fill: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { min: 0, max: 1, grid: { color: '#f1f5f9' } },
+                        x: { display: false }
+                    }
+                }
+            });
+        }
+
+        function generateInitialData() {
+            return [0.4, 0.45, 0.5, 0.55, 0.6, 0.7, 0.75, 0.8, 0.82, 0.85, 0.9, 0.92, 0.94, 0.95, 0.96, 0.97, 0.96, 0.95, 0.92, 0.88];
+        }
+
+        function selectScenario(id) {
+            currentId = id;
+            const s = scenarios.find(x => x.id === id);
+
+            // Update Stats
+            document.getElementById('stat-acertos').innerText = s.acertos + '%';
+            document.getElementById('stat-erros').innerText = s.erros + '%';
+            document.getElementById('stat-score').innerText = s.score.toFixed(2);
+            document.getElementById('stat-score').className = `text-3xl font-black ${s.score >= 0.95 ? 'text-green-400' : 'text-blue-400'}`;
+            document.getElementById('score-bar').style.width = (s.score * 100) + '%';
+            document.getElementById('score-bar').className = `h-full transition-all duration-700 ${s.score >= 0.95 ? 'bg-green-500' : 'bg-blue-500'}`;
+
+            // Update Workflow Nodes
+            const ragNode = document.getElementById('rag-node');
+            const aiNode = document.getElementById('ai-node');
+            const vectorNode = document.getElementById('vector-node');
+            const manualNode = document.getElementById('manual-node');
+            const autoNode = document.getElementById('auto-node');
+            const modeBadge = document.getElementById('mode-badge');
+
+            document.getElementById('node-score-display').innerText = s.score.toFixed(2);
+
+            // Reset styles
+            [manualNode, autoNode].forEach(n => n.classList.add('grayscale', 'opacity-20', 'border-transparent'));
+            ragNode.className = "opacity-30";
+            vectorNode.className = "opacity-30";
+            aiNode.className = "p-6 rounded-2xl border-4 bg-white transition-all duration-500 text-center min-w-[160px]";
+
+            if (s.score > 0.50 && s.score < 0.96) {
+                ragNode.classList.remove('opacity-30');
+                vectorNode.classList.remove('opacity-30');
+            }
+            if (s.score >= 0.95) {
+                aiNode.classList.add('border-green-500', 'shadow-lg');
+                autoNode.classList.remove('grayscale', 'opacity-20');
+                autoNode.classList.add('border-green-500', 'bg-green-50', 'shadow-md');
+                modeBadge.innerText = "Modo: Autônomo";
+                modeBadge.className = "px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest bg-green-100 text-green-700";
+            } else {
+                aiNode.classList.add('border-amber-500', 'shadow-lg');
+                manualNode.classList.remove('grayscale', 'opacity-20');
+                manualNode.classList.add('border-amber-500', 'bg-amber-50', 'shadow-md');
+                modeBadge.innerText = "Modo: Humano";
+                modeBadge.className = "px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest bg-amber-100 text-amber-700";
+            }
+
+            // Update List UI
+            renderList();
+        }
+
+        function renderList() {
+            const list = document.getElementById('scenario-list');
+            list.innerHTML = '';
+            scenarios.forEach(s => {
+                const btn = document.createElement('button');
+                btn.className = `w-full text-left p-4 rounded-2xl border-2 transition-all flex items-center gap-4 ${currentId === s.id ? 'border-blue-600 bg-blue-50 shadow-sm' : 'border-transparent bg-white hover:bg-slate-50'}`;
+                btn.onclick = () => selectScenario(s.id);
+                btn.innerHTML = `
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${currentId === s.id ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-500'}">
+                        ${s.id}
+                    </div>
+                    <div>
+                        <p class="text-sm font-bold ${currentId === s.id ? 'text-blue-900' : 'text-slate-700'}">${s.title}</p>
+                        <p class="text-[10px] text-slate-500">${s.desc}</p>
+                    </div>
+                `;
+                list.appendChild(btn);
+            });
+        }
+
+        window.onload = () => {
+            initChart();
+            renderList();
+            selectScenario(1);
+        };
+    </script>
+</body>
+
+</html>
